@@ -183,6 +183,12 @@ export default class {
     return this.currentChannel;
   }
 
+  hasStartedCurrentTrack(): boolean {
+    return this.getCurrent() !== null
+      && this.getCurrent() === this.nowPlaying
+      && this.currentQueueEntryVersion === this.nowPlayingQueueEntryVersion;
+  }
+
   shouldStayConnectedForVoiceCommands(voiceCommandsEnabled: boolean): boolean {
     return voiceCommandsEnabled && (this.voiceCommandBridge?.globallyEnabled ?? false);
   }

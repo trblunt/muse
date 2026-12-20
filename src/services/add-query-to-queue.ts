@@ -203,7 +203,7 @@ export default class AddQueryToQueue {
     if (player.voiceConnection === null) {
       await player.connect(targetVoiceChannel);
       await player.play();
-    } else if (player.status === STATUS.IDLE || !wasPlayingSong) {
+    } else if (player.status === STATUS.IDLE || !wasPlayingSong || !player.hasStartedCurrentTrack()) {
       await player.play();
     }
   }
