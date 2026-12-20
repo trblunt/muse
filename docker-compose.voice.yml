@@ -1,0 +1,19 @@
+services:
+  muse:
+    build:
+      context: .
+      args:
+        VOICE_COMMANDS_TORCH_INSTALL: torch --index-url https://download.pytorch.org/whl/cpu
+        VOICE_COMMANDS_WHISPER_DEVICE: cpu
+    image: muse-voice-local-cpu
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      VOICE_COMMANDS_ENABLED: "true"
+      VOICE_COMMANDS_AUTOSTART_SIDECAR: "true"
+      VOICE_COMMANDS_PYTHON_EXECUTABLE: /usr/app/.venv/bin/python
+      VOICE_COMMANDS_WHISPER_DEVICE: cpu
+      VOICE_COMMANDS_WHISPER_CPU_THREADS: "4"
+    volumes:
+      - ./voice-data:/data

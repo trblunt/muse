@@ -289,3 +289,21 @@ Muse retries a stalled initial voice handshake up to three times, waiting up to 
 The failure message includes the last voice and network states. `OpeningWs` means the secure connection to the voice server did not open; check outbound TCP access to the **port supplied by Discord**, which is not necessarily 443. `UdpHandshaking` means the voice server was reached but UDP discovery did not finish; check outbound UDP and return traffic through the firewall/NAT. Discord describes both steps in its [voice connection documentation](https://docs.discord.com/developers/topics/voice-connections).
 
 Keep voice tokens, session IDs, encryption keys, and full protocol/debug payloads out of logs and bug reports. The network-state diagnostic reports only a state name.
+
+### Voice Commands And CPU Mode
+
+Voice commands use a local openWakeWord sidecar and local Whisper transcription. The default Compose workflow is CPU-only and does not request NVIDIA devices, which leaves GPU VRAM available for games:
+
+```bash
+docker compose -f docker-compose.voice.yml up --build
+```
+
+It explicitly installs CPU Torch and runs Whisper with `VOICE_COMMANDS_WHISPER_DEVICE=cpu`. `VOICE_COMMANDS_WHISPER_CPU_THREADS` defaults to `4`; lower it to `2` if transcription impacts gameplay. The wake-word detector remains CPU-based in both modes.
+
+To opt back into GPU Whisper, layer the GPU override:
+
+```bash
+docker compose -f docker-compose.voice.yml -f docker-compose.voice.gpu.yml up --build
+```
+
+The GPU overlay installs the CUDA 12.4 Torch wheel, sets `VOICE_COMMANDS_WHISPER_DEVICE=cuda`, and requests `gpus: all`. Roll back to CPU mode by running only `docker-compose.voice.yml` again. Enable command processing with `VOICE_COMMANDS_ENABLED=true`; set `VOICE_COMMANDS_DEBUG=true` only while troubleshooting.

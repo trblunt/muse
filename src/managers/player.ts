@@ -6,6 +6,7 @@ import type YoutubeAPI from '../services/youtube-api.js';
 import Config from '../services/config.js';
 import ListeningSession from '../services/listening-session.js';
 import SessionHistoryStore from '../services/session-history-store.js';
+import VoiceCommandBridge from '../services/voice-command-bridge.js';
 
 @injectable()
 export default class {
@@ -13,15 +14,18 @@ export default class {
   private readonly fileCache: FileCacheProvider;
   private readonly youtubeAPI: YoutubeAPI;
   private readonly config: Config;
+  private readonly voiceCommandBridge: VoiceCommandBridge;
 
   constructor(@inject(TYPES.FileCache) fileCache: FileCacheProvider,
     @inject(TYPES.Services.YoutubeAPI) youtubeAPI: YoutubeAPI,
     @inject(TYPES.Config) config: Config,
-    @inject(TYPES.Services.SessionHistoryStore) private readonly sessionHistoryStore?: SessionHistoryStore) {
+    @inject(TYPES.Services.SessionHistoryStore) private readonly sessionHistoryStore?: SessionHistoryStore,
+    @inject(TYPES.Services.VoiceCommandBridge) voiceCommandBridge?: VoiceCommandBridge) {
     this.guildPlayers = new Map();
     this.fileCache = fileCache;
     this.youtubeAPI = youtubeAPI;
     this.config = config;
+    this.voiceCommandBridge = voiceCommandBridge!;
   }
 
   get(guildId: string): Player {
@@ -34,6 +38,7 @@ export default class {
         async song => this.youtubeAPI.findAudioFallback(song),
         this.config.PLAYING_MESSAGE_UPDATE_INTERVAL_SECONDS,
         this.sessionHistoryStore ? new ListeningSession(guildId, this.sessionHistoryStore) : undefined,
+        this.voiceCommandBridge,
       );
 
       this.guildPlayers.set(guildId, player);

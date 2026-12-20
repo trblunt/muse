@@ -1,0 +1,12 @@
+services:
+  muse:
+    build:
+      args:
+        VOICE_COMMANDS_TORCH_INSTALL: torch --index-url https://download.pytorch.org/whl/cu124
+        VOICE_COMMANDS_WHISPER_DEVICE: cuda
+    image: muse-voice-local-gpu
+    environment:
+      VOICE_COMMANDS_WHISPER_DEVICE: cuda
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    gpus: all

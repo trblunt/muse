@@ -1,4 +1,4 @@
-import {ChatInputCommandInteraction, GuildMember, GuildTextBasedChannel, escapeMarkdown} from 'discord.js';
+import {ChatInputCommandInteraction, GuildMember, GuildTextBasedChannel, Snowflake, VoiceChannel, escapeMarkdown} from 'discord.js';
 import {inject, injectable} from 'inversify';
 import shuffle from 'array-shuffle';
 import uniqueSongs from '../utils/unique-songs.js';
@@ -163,6 +163,48 @@ export default class AddQueryToQueue {
     const publicationWarning = await publication;
     if (publicationWarning) {
       await interaction.editReply({content: responseContent(publicationWarning), allowedMentions: {parse: []}});
+    }
+  }
+
+  public async addToQueueFromVoiceCommand({
+    guildId,
+    query,
+    requestedBy,
+    targetVoiceChannel,
+    addedInChannelId,
+  }: {
+    guildId: string;
+    query: string;
+    requestedBy: string;
+    targetVoiceChannel: VoiceChannel;
+    addedInChannelId: Snowflake;
+  }): Promise<void> {
+    const player = this.playerManager.get(guildId);
+    const wasPlayingSong = player.getCurrent() !== null;
+    const {playlistLimit} = await getGuildSettings(guildId);
+    let [newSongs] = await this.getSongs.getSongs(query, playlistLimit, false);
+
+    if (newSongs.length === 0) {
+      throw new Error('no songs found');
+    }
+
+    if (this.config.ENABLE_SPONSORBLOCK) {
+      newSongs = await Promise.all(newSongs.map(this.skipNonMusicSegments.bind(this)));
+    }
+
+    newSongs.forEach(song => {
+      player.add({
+        ...song,
+        addedInChannelId,
+        requestedBy,
+      });
+    });
+
+    if (player.voiceConnection === null) {
+      await player.connect(targetVoiceChannel);
+      await player.play();
+    } else if (player.status === STATUS.IDLE || !wasPlayingSong) {
+      await player.play();
     }
   }
 

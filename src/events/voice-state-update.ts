@@ -21,7 +21,7 @@ export default async (oldState: VoiceState, newState: VoiceState): Promise<void>
     return;
   }
 
-  const {leaveIfNoListeners} = await getGuildSettings(player.guildId);
+  const {leaveIfNoListeners, voiceCommandsEnabled} = await getGuildSettings(player.guildId);
   // A settings lookup can outlive a move, reconnect, or disconnect.
   if (player.voiceConnection !== voiceConnection
     || voiceConnection.state.status !== VoiceConnectionStatus.Ready
@@ -30,7 +30,9 @@ export default async (oldState: VoiceState, newState: VoiceState): Promise<void>
   }
 
   const voiceChannel = newState.guild.channels.cache.get(channelId) as VoiceChannel | undefined;
-  if (!voiceChannel || (getSizeWithoutBots(voiceChannel) === 0 && leaveIfNoListeners)) {
+  if (!voiceChannel || (getSizeWithoutBots(voiceChannel) === 0
+    && leaveIfNoListeners
+    && !player.shouldStayConnectedForVoiceCommands(voiceCommandsEnabled))) {
     player.disconnect();
   }
 };

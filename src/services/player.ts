@@ -40,6 +40,7 @@ import {buildPlayingMessageEmbed} from '../utils/build-embed.js';
 import {getSoundCloudMediaSource, getYouTubeMediaSource, YtDlpMediaUnavailableError, type YtDlpMediaSource} from '../utils/yt-dlp.js';
 import {Setting} from '@prisma/client';
 import {DEFAULT_PLAYING_MESSAGE_UPDATE_INTERVAL_SECONDS} from '../utils/constants.js';
+import VoiceCommandBridge from './voice-command-bridge.js';
 
 export {DEFAULT_VOLUME, MediaSource, STATUS};
 export type {AgeRestrictedFallbackResolver, PlayerEvents, QueuedPlaylist, QueuedSong, SongMetadata};
@@ -148,6 +149,7 @@ export default class {
   private positionInSeconds = 0;
   private readonly fileCache: FileCacheProvider;
   private readonly ageRestrictedFallbackResolver?: AgeRestrictedFallbackResolver;
+  private readonly voiceCommandBridge?: VoiceCommandBridge;
   private disconnectTimer: NodeJS.Timeout | null = null;
   private prefetchedMedia?: {song: QueuedSong; fetchedAt: number; mediaSource: Promise<YtDlpMediaSource | null>};
 
@@ -163,16 +165,39 @@ export default class {
     ageRestrictedFallbackResolver?: AgeRestrictedFallbackResolver,
     playingMessageUpdateIntervalSeconds = DEFAULT_PLAYING_MESSAGE_UPDATE_INTERVAL_SECONDS,
     public readonly listeningSession?: ListeningSession,
+    voiceCommandBridge?: VoiceCommandBridge,
   ) {
     this.fileCache = fileCache;
     this.guildId = guildId;
     this.ageRestrictedFallbackResolver = ageRestrictedFallbackResolver;
+    this.voiceCommandBridge = voiceCommandBridge;
     this.playingMessageUpdateIntervalSeconds = playingMessageUpdateIntervalSeconds;
     this.playbackAttempts = new PlaybackAttemptTracker(() => ({
       currentSong: this.getCurrent(),
       queueEntryVersion: this.getCurrentQueueEntryId(),
       currentConnection: this.voiceConnection,
     }));
+  }
+
+  getCurrentVoiceChannel(): VoiceChannel | undefined {
+    return this.currentChannel;
+  }
+
+  shouldStayConnectedForVoiceCommands(voiceCommandsEnabled: boolean): boolean {
+    return voiceCommandsEnabled && (this.voiceCommandBridge?.globallyEnabled ?? false);
+  }
+
+  refreshVoiceCommandListening(voiceCommandsEnabled: boolean): void {
+    if (!this.voiceConnection || !this.currentChannel) {
+      return;
+    }
+
+    if (this.shouldStayConnectedForVoiceCommands(voiceCommandsEnabled)) {
+      this.voiceCommandBridge?.attach(this.guildId, this.voiceConnection, this.currentChannel);
+      return;
+    }
+
+    this.voiceCommandBridge?.detach(this.guildId);
   }
 
   async connect(channel: VoiceChannel): Promise<void> {
@@ -250,6 +275,7 @@ export default class {
       this.loopCurrentSong = false;
       destroyVoiceConnection(this.voiceConnection);
       this.stopAudioPlayer(true);
+      this.voiceCommandBridge?.detach(this.guildId);
 
       this.voiceConnection = null;
       this.audioPlayer = null;
@@ -704,6 +730,7 @@ export default class {
           && !this.hasRegisteredVoiceActivityListener) {
           this.registerVoiceActivityListener(settings);
           this.hasRegisteredVoiceActivityListener = true;
+          this.refreshVoiceCommandListening(settings.voiceCommandsEnabled);
         }
       });
 
@@ -1466,7 +1493,11 @@ export default class {
 
     const settings = await getGuildSettings(this.guildId);
 
-    const {secondsToWaitAfterQueueEmpties} = settings;
+    const {secondsToWaitAfterQueueEmpties, voiceCommandsEnabled} = settings;
+    if (this.shouldStayConnectedForVoiceCommands(voiceCommandsEnabled)) {
+      return;
+    }
+
     if (secondsToWaitAfterQueueEmpties !== 0) {
       this.disconnectTimer = setTimeout(() => {
         // Make sure we are not accidentally playing

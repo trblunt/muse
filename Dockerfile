@@ -58,7 +58,24 @@ RUN yarn build
 # Only keep what's necessary to run
 FROM base AS runner
 
+ARG VOICE_COMMANDS_TORCH_INSTALL="torch --index-url https://download.pytorch.org/whl/cpu"
+ARG VOICE_COMMANDS_WHISPER_MODEL="base.en"
+ARG VOICE_COMMANDS_WHISPER_DEVICE="cpu"
+
 WORKDIR /usr/app
+
+ENV PATH="/usr/app/.venv/bin:${PATH}"
+ENV VOICE_COMMANDS_WHISPER_MODEL=$VOICE_COMMANDS_WHISPER_MODEL
+ENV VOICE_COMMANDS_WHISPER_DEVICE=$VOICE_COMMANDS_WHISPER_DEVICE
+ENV VOICE_COMMANDS_PYTHON_EXECUTABLE=/usr/app/.venv/bin/python
+
+COPY voice-command-sidecar-requirements.txt ./
+
+RUN python3 -m venv /usr/app/.venv && \
+    /usr/app/.venv/bin/pip install --no-cache-dir --upgrade pip && \
+    /usr/app/.venv/bin/pip install --no-cache-dir $VOICE_COMMANDS_TORCH_INSTALL && \
+    /usr/app/.venv/bin/pip install --no-cache-dir -r voice-command-sidecar-requirements.txt && \
+    /usr/app/.venv/bin/python -c "import os; import openwakeword; import whisper; openwakeword.utils.download_models(); whisper.load_model(os.environ['VOICE_COMMANDS_WHISPER_MODEL'], device=os.environ['VOICE_COMMANDS_WHISPER_DEVICE'])"
 
 COPY --from=builder /usr/app/dist ./dist
 COPY --from=dependencies /usr/app/prod_node_modules node_modules
@@ -75,4 +92,4 @@ ENV COMMIT_HASH=$COMMIT_HASH
 ENV BUILD_DATE=$BUILD_DATE
 ENV ENV_FILE=/config
 
-CMD ["tini", "--", "node", "--enable-source-maps", "dist/scripts/migrate-and-start.js"]
+CMD ["tini", "-g", "--", "node", "--enable-source-maps", "dist/scripts/migrate-and-start.js"]

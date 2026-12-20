@@ -15,6 +15,8 @@ import YoutubeAPI from './services/youtube-api.js';
 import SpotifyAPI from './services/spotify-api.js';
 import SessionHistoryStore from './services/session-history-store.js';
 import SessionPlayer from './services/session-player.js';
+import VoiceCommandBridge from './services/voice-command-bridge.js';
+import VoiceCommandService from './services/voice-command-service.js';
 
 // Commands
 import Command from './commands/index.js';
@@ -23,6 +25,7 @@ import Config from './commands/config.js';
 import Disconnect from './commands/disconnect.js';
 import Favorites from './commands/favorites.js';
 import ForwardSeek from './commands/fseek.js';
+import Join from './commands/join.js';
 import LoopQueue from './commands/loop-queue.js';
 import Loop from './commands/loop.js';
 import Move from './commands/move.js';
@@ -40,6 +43,7 @@ import Skip from './commands/skip.js';
 import Stop from './commands/stop.js';
 import Unskip from './commands/unskip.js';
 import Volume from './commands/volume.js';
+import VoiceCommands from './commands/voice-commands.js';
 import Help from './commands/help.js';
 import ThirdParty from './services/third-party.js';
 import FileCacheProvider from './services/file-cache.js';
@@ -65,6 +69,8 @@ container.bind(TYPES.Config).toConstantValue(new ConfigProvider());
 // Services
 container.bind<GetSongs>(TYPES.Services.GetSongs).to(GetSongs).inSingletonScope();
 container.bind<AddQueryToQueue>(TYPES.Services.AddQueryToQueue).to(AddQueryToQueue).inSingletonScope();
+container.bind<VoiceCommandService>(TYPES.Services.VoiceCommandService).to(VoiceCommandService).inSingletonScope();
+container.bind<VoiceCommandBridge>(TYPES.Services.VoiceCommandBridge).to(VoiceCommandBridge).inSingletonScope();
 container.bind<YoutubeAPI>(TYPES.Services.YoutubeAPI).to(YoutubeAPI).inSingletonScope();
 container.bind<SessionHistoryStore>(TYPES.Services.SessionHistoryStore).toConstantValue(new SessionHistoryStore());
 container.bind<SessionPlayer>(TYPES.Services.SessionPlayer).to(SessionPlayer).inSingletonScope();
@@ -83,6 +89,7 @@ if (config.SPOTIFY_CLIENT_ID !== '' && config.SPOTIFY_CLIENT_SECRET !== '') {
   Disconnect,
   Favorites,
   ForwardSeek,
+  Join,
   LoopQueue,
   Loop,
   Move,
@@ -100,6 +107,7 @@ if (config.SPOTIFY_CLIENT_ID !== '' && config.SPOTIFY_CLIENT_SECRET !== '') {
   Stop,
   Unskip,
   Volume,
+  VoiceCommands,
   Help,
 ].forEach(command => {
   container.bind<Command>(TYPES.Command).to(command).inSingletonScope();
